@@ -1,29 +1,6 @@
 [
- {
-  "tappa": "157",
-  "freddo": true,
-  "nota": "batt 8: alto core/2, treni freddo"
- },
- {
-  "tappa": "157",
-  "nota": "caldo"
- },
- {
-  "tappa": "233",
-  "freddo": true,
-  "nota": "late attack freddo"
- },
- {
-  "tappa": "233",
-  "nota": "caldo"
- },
- {
-  "tappa": "157",
-  "freddo": true,
-  "nota": "ripetizione freddo (rumore del runner)"
- },
- {
-  "tappa": "157",
-  "nota": "ripetizione caldo"
- }
+ {"tappa": "170", "freddo": true, "nota": "batt 9: spicciolata freddo (solitaria, 720p)"},
+ {"tappa": "170", "nota": "spicciolata caldo"},
+ {"tappa": "233", "freddo": true, "nota": "late attack freddo"},
+ {"tappa": "233", "nota": "late attack caldo"}
 ]
