@@ -1,0 +1,39 @@
+# Prova automatica dei video app (come prova-batteria.yml): un push che modifica prove/video_app.json lancia video-app.yml con quei parametri.
+# Esempio prove/video_app.json: {"tappa": "70", "lega": "2", "senza_upload": true}
+name: Prova video app
+
+on:
+  push:
+    paths: ['prove/video_app.json']
+
+permissions:
+  contents: read
+
+jobs:
+  leggi:
+    runs-on: ubuntu-latest
+    outputs:
+      tappa: ${{ steps.p.outputs.tappa }}
+      lega: ${{ steps.p.outputs.lega }}
+      senza_upload: ${{ steps.p.outputs.senza_upload }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: |
+          python3 - <<'PY'
+          import json, os
+          d = json.load(open('prove/video_app.json'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('tappa=' + str(d['tappa']) + '\n')
+              f.write('lega=' + str(d.get('lega', '')) + '\n')
+              f.write('senza_upload=' + ('true' if d.get('senza_upload', True) else 'false') + '\n')
+          PY
+
+  video:
+    needs: leggi
+    uses: ./.github/workflows/video-app.yml
+    secrets: inherit
+    with:
+      tappa: ${{ needs.leggi.outputs.tappa }}
+      lega: ${{ needs.leggi.outputs.lega }}
+      senza_upload: ${{ needs.leggi.outputs.senza_upload == 'true' }}
