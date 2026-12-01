@@ -161,8 +161,9 @@ jobs:
         run: |
           [[ "$TAPPA" =~ ^[0-9]+$ ]] || { echo "tappa non valida"; exit 1; }
           [[ "$LEGA" =~ ^[0-9]+$ ]] || { echo "lega non valida"; exit 1; }
+          set -o pipefail
           NU=""; [[ "$SENZA_UPLOAD" == "true" ]] && NU="--no-upload"
-          VC_PY=~/venv/bin/python ~/venv/bin/python -I generatore/esegui_app.py --tappa "$TAPPA" --lega "$LEGA" $NU
+          VC_PY=~/venv/bin/python ~/venv/bin/python -I generatore/esegui_app.py --tappa "$TAPPA" --lega "$LEGA" $NU 2>&1 | tee "$RUNNER_TEMP/esegui_app.log"
 
       - name: Tetto di dimensione della cache delle figure
         run: ~/venv/bin/python -I copioni/pulisci_cache_dimensione.py cache 150
@@ -177,3 +178,12 @@ jobs:
         with:
           path: cache
           key: corridori2-${{ steps.ver.outputs.v }}-${{ github.run_id }}-${{ matrix.lega }}
+
+      - name: Riepilogo dei tempi (annotazione leggibile via API)
+        if: always()
+        run: |
+          L="$RUNNER_TEMP/esegui_app.log"
+          [[ -f "$L" ]] || { echo "::notice title=tempi::nessun log"; exit 0; }
+          MSG=$(grep -E '^(tempo|core|asset su|tappa|video ok|fine|caricato|render fallito)|^  tempo' "$L" | sed 's/^  //' | paste -sd '|' -)
+          ERR=$(grep -E '^[A-Za-z]*(Error|Exception)|Traceback' "$L" | tail -1 | sed -E 's#https?://[^ ]+#URL#g' | cut -c1-120)
+          echo "::notice title=tempi video app lega ${{ matrix.lega }}::${MSG}${ERR:+ | ERRORE: $ERR}"
