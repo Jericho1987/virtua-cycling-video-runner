@@ -1,4 +1,5 @@
 # Crea i video APP di una tappa: il podio fantasy di ogni lega, un job per lega (generatore/esegui_app.py del motore).
+# tipo 'maglia' (02/12): il nuovo LEADER DELLA GENERALE della lega indossa la maglia, generatore/esegui_maglia_app.py; leghe = quelle col cambio di leader (fn_video_leghe_maglia).
 # tipo 'podio' (02/12): il PODIO DELLA LEGA a fine gara (generale / gara di un giorno), generatore/esegui_podio_app.py; se la tappa non e' l'ultima della gara non c'e' nessuna lega e finisce subito.
 # Il motore sta in un repository PRIVATO: qui c'e' solo questo workflow. I log di questo repository sono pubblici:
 # il generatore stampa solo tappa, lega, categoria, esito e tempi (mai nomi o dati degli utenti).
@@ -16,9 +17,9 @@ on:
         type: string
         default: ''
       tipo:
-        description: "tappa = video della tappa; podio = podio della lega a fine gara"
+        description: "tappa = video della tappa; podio = podio della lega a fine gara; maglia = nuovo leader della generale"
         type: choice
-        options: [tappa, podio]
+        options: [tappa, podio, maglia]
         default: tappa
       senza_upload:
         description: 'Prova: non carica niente (video e riga nel DB)'
@@ -64,14 +65,14 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           [[ "$TAPPA" =~ ^[0-9]+$ ]] || { echo "tappa non valida"; exit 1; }
-          [[ "$TIPO" == "tappa" || "$TIPO" == "podio" ]] || { echo "tipo non valido"; exit 1; }
+          [[ "$TIPO" == "tappa" || "$TIPO" == "podio" || "$TIPO" == "maglia" ]] || { echo "tipo non valido"; exit 1; }
           [[ -z "$LEGA" || "$LEGA" =~ ^[0-9]+$ ]] || { echo "lega non valida"; exit 1; }
           python3 - <<'PY'
           import os, json, urllib.request
           k = os.environ['SUPABASE_SERVICE_KEY']
           h = {'apikey': k, 'Content-Type': 'application/json'}
           if not k.startswith('sb_'): h['Authorization'] = 'Bearer ' + k
-          req = urllib.request.Request(os.environ['SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/' + ('fn_video_leghe_podio' if os.environ['TIPO'] == 'podio' else 'fn_video_leghe_tappa'),
+          req = urllib.request.Request(os.environ['SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/' + {'podio': 'fn_video_leghe_podio', 'maglia': 'fn_video_leghe_maglia'}.get(os.environ['TIPO'], 'fn_video_leghe_tappa'),
                                        data=json.dumps({'p_id_stage': int(os.environ['TAPPA'])}).encode(), headers=h, method='POST')
           leghe = [r['id_league'] for r in json.load(urllib.request.urlopen(req, timeout=60))]
           if os.environ.get('LEGA'): leghe = [l for l in leghe if l == int(os.environ['LEGA'])]
@@ -175,7 +176,7 @@ jobs:
           [[ "$LEGA" =~ ^[0-9]+$ ]] || { echo "lega non valida"; exit 1; }
           set -o pipefail
           NU=""; [[ "$SENZA_UPLOAD" == "true" ]] && NU="--no-upload"
-          SCRIPT=generatore/esegui_app.py; [[ "$TIPO" == "podio" ]] && SCRIPT=generatore/esegui_podio_app.py
+          SCRIPT=generatore/esegui_app.py; [[ "$TIPO" == "podio" ]] && SCRIPT=generatore/esegui_podio_app.py; [[ "$TIPO" == "maglia" ]] && SCRIPT=generatore/esegui_maglia_app.py
           VC_PY=~/venv/bin/python ~/venv/bin/python -I "$SCRIPT" --tappa "$TAPPA" --lega "$LEGA" $NU 2>&1 | tee "$RUNNER_TEMP/esegui_app.log"
 
       - name: Tetto di dimensione della cache delle figure

@@ -1,5 +1,5 @@
 # Prova automatica dei video app (come prova-batteria.yml): un push che modifica prove/video_app.json lancia video-app.yml con quei parametri.
-# Esempio prove/video_app.json: {"tappa": "70", "lega": "2", "senza_upload": true}  (opzionale "tipo": "podio")
+# Esempio prove/video_app.json: {"tappa": "70", "lega": "2", "senza_upload": true}  (opzionale "tipo": "podio" o "maglia")
 name: Prova video app
 
 on:
