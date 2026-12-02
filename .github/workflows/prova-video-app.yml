@@ -1,5 +1,5 @@
 # Prova automatica dei video app (come prova-batteria.yml): un push che modifica prove/video_app.json lancia video-app.yml con quei parametri.
-# Esempio prove/video_app.json: {"tappa": "70", "lega": "2", "senza_upload": true}
+# Esempio prove/video_app.json: {"tappa": "70", "lega": "2", "senza_upload": true}  (opzionale "tipo": "podio")
 name: Prova video app
 
 on:
@@ -15,6 +15,7 @@ jobs:
     outputs:
       tappa: ${{ steps.p.outputs.tappa }}
       lega: ${{ steps.p.outputs.lega }}
+      tipo: ${{ steps.p.outputs.tipo }}
       senza_upload: ${{ steps.p.outputs.senza_upload }}
     steps:
       - uses: actions/checkout@v4
@@ -26,6 +27,7 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('tappa=' + str(d['tappa']) + '\n')
               f.write('lega=' + str(d.get('lega', '')) + '\n')
+              f.write('tipo=' + str(d.get('tipo', 'tappa')) + '\n')
               f.write('senza_upload=' + ('true' if d.get('senza_upload', True) else 'false') + '\n')
           PY
 
@@ -36,4 +38,5 @@ jobs:
     with:
       tappa: ${{ needs.leggi.outputs.tappa }}
       lega: ${{ needs.leggi.outputs.lega }}
+      tipo: ${{ needs.leggi.outputs.tipo }}
       senza_upload: ${{ needs.leggi.outputs.senza_upload == 'true' }}
