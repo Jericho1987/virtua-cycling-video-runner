@@ -1,4 +1,5 @@
 # Crea i video APP di una tappa: il podio fantasy di ogni lega, un job per lega (generatore/esegui_app.py del motore).
+# tipo 'podio' (02/12): il PODIO DELLA LEGA a fine gara (generale / gara di un giorno), generatore/esegui_podio_app.py; se la tappa non e' l'ultima della gara non c'e' nessuna lega e finisce subito.
 # Il motore sta in un repository PRIVATO: qui c'e' solo questo workflow. I log di questo repository sono pubblici:
 # il generatore stampa solo tappa, lega, categoria, esito e tempi (mai nomi o dati degli utenti).
 # Parte da fn_video_avvia (alla pubblicazione dei risultati, via fn_video_app_avvia) o a mano con workflow_dispatch.
@@ -14,6 +15,11 @@ on:
         description: 'id della lega (vuoto = tutte le leghe con almeno 3 utenti con risultato)'
         type: string
         default: ''
+      tipo:
+        description: "tappa = video della tappa; podio = podio della lega a fine gara"
+        type: choice
+        options: [tappa, podio]
+        default: tappa
       senza_upload:
         description: 'Prova: non carica niente (video e riga nel DB)'
         type: boolean
@@ -26,12 +32,15 @@ on:
       lega:
         type: string
         default: ''
+      tipo:
+        type: string
+        default: tappa
       senza_upload:
         type: boolean
         default: false
 
 concurrency:
-  group: video-app-${{ inputs.tappa }}
+  group: video-app-${{ inputs.tipo || 'tappa' }}-${{ inputs.tappa }}
   cancel-in-progress: false
 
 permissions:
@@ -50,24 +59,26 @@ jobs:
         env:
           TAPPA: ${{ inputs.tappa }}
           LEGA: ${{ inputs.lega }}
+          TIPO: ${{ inputs.tipo || 'tappa' }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
           [[ "$TAPPA" =~ ^[0-9]+$ ]] || { echo "tappa non valida"; exit 1; }
+          [[ "$TIPO" == "tappa" || "$TIPO" == "podio" ]] || { echo "tipo non valido"; exit 1; }
           [[ -z "$LEGA" || "$LEGA" =~ ^[0-9]+$ ]] || { echo "lega non valida"; exit 1; }
           python3 - <<'PY'
           import os, json, urllib.request
           k = os.environ['SUPABASE_SERVICE_KEY']
           h = {'apikey': k, 'Content-Type': 'application/json'}
           if not k.startswith('sb_'): h['Authorization'] = 'Bearer ' + k
-          req = urllib.request.Request(os.environ['SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/fn_video_leghe_tappa',
+          req = urllib.request.Request(os.environ['SUPABASE_URL'].rstrip('/') + '/rest/v1/rpc/' + ('fn_video_leghe_podio' if os.environ['TIPO'] == 'podio' else 'fn_video_leghe_tappa'),
                                        data=json.dumps({'p_id_stage': int(os.environ['TAPPA'])}).encode(), headers=h, method='POST')
           leghe = [r['id_league'] for r in json.load(urllib.request.urlopen(req, timeout=60))]
           if os.environ.get('LEGA'): leghe = [l for l in leghe if l == int(os.environ['LEGA'])]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('matrice=' + json.dumps({'include': [{'lega': l} for l in leghe]}) + '\n')
               f.write(f'n={len(leghe)}\n')
-          print(f'leghe da fare: {len(leghe)}')
+          print(f"leghe da fare ({os.environ['TIPO']}): {len(leghe)}")
           PY
 
   video:
@@ -77,7 +88,7 @@ jobs:
       max-parallel: 4
       fail-fast: false
       matrix: ${{ fromJSON(needs.leghe.outputs.matrice) }}
-    name: lega ${{ matrix.lega }}
+    name: ${{ inputs.tipo || 'tappa' }} lega ${{ matrix.lega }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -153,6 +164,7 @@ jobs:
         env:
           TAPPA: ${{ inputs.tappa }}
           LEGA: ${{ matrix.lega }}
+          TIPO: ${{ inputs.tipo || 'tappa' }}
           SENZA_UPLOAD: ${{ inputs.senza_upload }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -163,7 +175,8 @@ jobs:
           [[ "$LEGA" =~ ^[0-9]+$ ]] || { echo "lega non valida"; exit 1; }
           set -o pipefail
           NU=""; [[ "$SENZA_UPLOAD" == "true" ]] && NU="--no-upload"
-          VC_PY=~/venv/bin/python ~/venv/bin/python -I generatore/esegui_app.py --tappa "$TAPPA" --lega "$LEGA" $NU 2>&1 | tee "$RUNNER_TEMP/esegui_app.log"
+          SCRIPT=generatore/esegui_app.py; [[ "$TIPO" == "podio" ]] && SCRIPT=generatore/esegui_podio_app.py
+          VC_PY=~/venv/bin/python ~/venv/bin/python -I "$SCRIPT" --tappa "$TAPPA" --lega "$LEGA" $NU 2>&1 | tee "$RUNNER_TEMP/esegui_app.log"
 
       - name: Tetto di dimensione della cache delle figure
         run: ~/venv/bin/python -I copioni/pulisci_cache_dimensione.py cache 150
